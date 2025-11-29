@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Oil Palm Decision-Support & Incentive Platform</title>
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --accent:#006a4e; --muted:#6b7280; --glass: rgba(255,255,255,0.6);
+      --success:#16a34a; --danger:#ef4444; --gold:#f59e0b;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    
+    body{
+      margin:0;
+      background:linear-gradient(180deg,#f6fbf7 0%,var(--bg) 100%);
+      color:#0f172a;
+      min-height: 100vh;
+    }
+
+    /* --- LOGIN STYLES --- */
+    #auth-wrapper {
+      position: fixed; top:0; left:0; width:100%; height:100%;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg,#f6fbf7 0%,var(--bg) 100%);
+      z-index: 1000;
+    }
+    
+    .auth-card{
+      width:360px; background:var(--card); padding:24px;
+      border-radius:14px; box-shadow:0 6px 18px rgba(12,15,20,0.08); transition:0.3s;
+    }
+    .auth-card h2{ margin:0 0 12px; color:var(--accent); text-align:center; }
+    .auth-card .small{ text-align:center; margin-top:10px; font-size:13px; color:var(--muted); cursor:pointer; }
+    
+    /* --- DASHBOARD STYLES --- */
+    header{display:flex;align-items:center;gap:16px;padding:18px 24px;background:var(--card);box-shadow:0 2px 8px rgba(12,15,20,0.04);position:sticky;top:0;z-index:5}
+    header h1{font-size:18px;margin:0;color:var(--accent)}
+    .container{max-width:1100px;margin:24px auto;padding:0 20px; padding-bottom: 60px;}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:20px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(12,15,20,0.04)}
+    .row{display:flex;gap:12px;align-items:center}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* dashboard specific components */
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+    .card-small{padding:12px;border-radius:10px}
+    .kpi{font-weight:700;font-size:20px}
+
+    /* forms shared */
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input, select, textarea{width:100%;padding:10px;border:1px solid #e6edf0;border-radius:8px;font-size:14px; margin-bottom: 8px;}
+    button{background:var(--accent);color:white;border:0;padding:10px 14px;border-radius:8px;cursor:pointer; width: 100%;}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid #d6e9e3}
+    button.logout{width: auto; margin-left: auto; background: #eef3f6; color: var(--muted); padding: 8px 12px; font-size: 12px;}
+
+    /* lists and charts */
+    ul.simple{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+    .list-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:linear-gradient(180deg,rgba(0,0,0,0.01),transparent)}
+    canvas{width:100%;height:180px;border-radius:8px;background:linear-gradient(180deg,#fff, #fbfdff);display:block}
+    
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+
+    /* utilities */
+    .hidden { display:none !important; }
+
+    /* responsive */
+    @media (max-width:900px){.grid{grid-template-columns:1fr;}.cards{grid-template-columns:repeat(2,1fr)} }
+    @media (max-width:520px){.cards{grid-template-columns:1fr}.row{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+
+  <div id="auth-wrapper">
+    <div class="auth-card" id="loginCard">
+      <div style="text-align:center; margin-bottom: 12px;">
+         <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect rx='8' width='36' height='36' fill='%23006a4e'/><circle cx='18' cy='12' r='6' fill='%23fff'/></svg>" alt="logo" style="width:42px;height:42px;border-radius:8px;"/>
+      </div>
+      <h2>Welcome Back</h2>
+      <p class="small">Login to Oil Palm Platform</p>
+
+      <label>Username</label>
+      <input id="loginUser" placeholder="Enter username" />
+
+      <label>Password</label>
+      <input id="loginPass" type="password" placeholder="Enter password" />
+
+      <button onclick="login()" style="margin-top:12px">Login</button>
+
+      <p class="small">Create new account? 
+        <span style="color:var(--accent); font-weight:bold" onclick="showRegister()">Register</span>
+      </p>
+    </div>
+
+    <div class="auth-card hidden" id="registerCard">
+      <h2>Create Account</h2>
+      <p class="small">Register to continue</p>
+
+      <label>Full Name</label>
+      <input id="regName" placeholder="Enter full name" />
+
+      <label>Username</label>
+      <input id="regUser" placeholder="Choose username" />
+
+      <label>Password</label>
+      <input id="regPass" type="password" placeholder="Choose password" />
+
+      <button onclick="register()" style="margin-top:12px">Register</button>
+
+      <p class="small">Already have an account? 
+        <span style="color:var(--accent); font-weight:bold" onclick="showLogin()">Login</span>
+      </p>
+    </div>
+  </div>
+
+  <div id="app-wrapper" class="hidden">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect rx='8' width='36' height='36' fill='%23006a4e'/><circle cx='18' cy='12' r='6' fill='%23fff'/></svg>" alt="logo" style="width:42px;height:42px;border-radius:8px;"/>
+      <h1>Oil Palm Platform</h1>
+      <button class="logout" onclick="logout()">Logout</button>
+    </header>
+
+    <main class="container">
+      <div class="grid">
+        <div>
+          <section class="card">
+            <div class="cards" id="kpiRow">
+              <div class="card-small card">
+                <div class="muted">Estimated Yield (t)</div>
+                <div class="kpi" id="kpi-yield">—</div>
+              </div>
+              <div class="card-small card">
+                <div class="muted">Farmers Points</div>
+                <div class="kpi" id="kpi-points">0</div>
+              </div>
+              <div class="card-small card">
+                <div class="muted">Last Alert</div>
+                <div class="kpi" id="kpi-alert">—</div>
+              </div>
+            </div>
+
+            <h3 style="margin-top:12px">Yield Estimator</h3>
+            <p class="muted">Quick estimate of monthly yield and revenue.</p>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              <div>
+                <label>Area (ha)</label>
+                <input id="area" type="number" min="0" step="0.01" value="1" />
+              </div>
+              <div>
+                <label>Trees per ha</label>
+                <input id="trees" type="number" min="0" value="143" />
+              </div>
+              <div>
+                <label>Avg bunches/tree/month</label>
+                <input id="bunches" type="number" min="0" value="8" />
+              </div>
+              <div>
+                <label>Avg bunch weight (kg)</label>
+                <input id="bunchWeight" type="number" min="0" step="0.1" value="16" />
+              </div>
+              <div>
+                <label>Price (₹/ton)</label>
+                <input id="price" type="number" min="0" value="45000" />
+              </div>
+              <div style="display:flex;align-items:end">
+                <button onclick="estimateYield()">Estimate</button>
+              </div>
+            </div>
+
+            <div id="estimateResult" style="margin-top:12px;display:none">
+              <div class="muted">Estimated monthly fresh fruit bunches (FFB)</div>
+              <div style="font-weight:700;font-size:18px" id="est-ffb">—</div>
+              <div class="muted">Estimated monthly yield (tons)</div>
+              <div style="font-weight:700;font-size:18px" id="est-yield">—</div>
+              <div class="muted">Estimated monthly revenue (₹)</div>
+              <div style="font-weight:700;font-size:18px;color:var(--success)" id="est-rev">—</div>
+            </div>
+
+            <hr style="margin:16px 0;border:none;border-top:1px solid #eef3f6" />
+
+            <h3>Fertilizer Recommendation</h3>
+            <p class="muted">Give soil test values to get a simple recommendation.</p>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+              <div>
+                <label>N (mg/kg)</label>
+                <input id="soilN" type="number" min="0" value="1" />
+              </div>
+              <div>
+                <label>P (mg/kg)</label>
+                <input id="soilP" type="number" min="0" value="1" />
+              </div>
+              <div>
+                <label>K (mg/kg)</label>
+                <input id="soilK" type="number" min="0" value="1" />
+              </div>
+            </div>
+            <div style="margin-top:8px"><button onclick="recommendFertilizer()">Get Recommendation</button></div>
+            <div id="fertRec" style="margin-top:12px;display:none" class="muted"></div>
+
+            <hr style="margin:16px 0;border:none;border-top:1px solid #eef3f6" />
+
+            <h3>Pest & Disease Alerts</h3>
+            <p class="muted">Report problems from the field (adds points for timely reports).</p>
+            <div style="display:grid;gap:8px">
+              <input id="alertText" placeholder="Describe symptoms, location, date" />
+              <div style="display:flex;gap:8px">
+                <button onclick="submitAlert()">Submit Alert</button>
+                <button class="secondary" onclick="clearAlerts()">Clear Alerts</button>
+              </div>
+            </div>
+
+            <div style="margin-top:12px">
+              <div class="muted">Recent Alerts</div>
+              <ul id="alertsList" class="simple"></ul>
+            </div>
+
+          </section>
+
+          <section class="card" style="margin-top:14px">
+            <h3>Yield history (last 6 months)</h3>
+            <canvas id="yieldChart" width="600" height="180"></canvas>
+          </section>
+        </div>
+
+        <aside>
+          <section class="card">
+            <h3>Farmer Profile</h3>
+            <div style="display:grid;gap:8px">
+              <label>Name</label>
+              <input id="farmerName" placeholder="e.g. A. Kumar" />
+              <label>Village / Location</label>
+              <input id="farmerLocation" placeholder="Village or GPS" />
+              <label>Farm size (ha)</label>
+              <input id="farmerArea" type="number" min="0" step="0.01" />
+              <div style="display:flex;gap:8px">
+                <button onclick="saveProfile()">Save Profile</button>
+                <button class="secondary" onclick="loadProfile()">Load</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:12px">
+            <h3>Incentives</h3>
+            <p class="muted">Earn points for good practices & reporting.</p>
+            <div class="muted">Points balance</div>
+            <div style="font-weight:700;font-size:24px;margin:8px 0" id="pointsBalance">0</div>
+
+            <div style="display:grid;gap:8px;">
+              <label>Give points (manual)</label>
+              <input id="givePointsAmount" type="number" value="10" />
+              <button onclick="givePoints()">Add Points</button>
+              <label>Redeem points</label>
+              <select id="redeemOption">
+                <option value="100">₹100 voucher - 100 pts</option>
+                <option value="250">₹250 voucher - 240 pts</option>
+                <option value="500">₹500 voucher - 450 pts</option>
+              </select>
+              <button onclick="redeemPoints()">Redeem</button>
+            </div>
+
+            <hr style="margin:14px 0;border:none;border-top:1px solid #eef3f6" />
+
+            <h4>Activity log</h4>
+            <ul id="activityLog" class="simple" style="max-height:220px;overflow:auto"></ul>
+          </section>
+
+          <section class="card" style="margin-top:12px">
+            <h3>Quick Actions</h3>
+            <div style="display:grid;gap:8px">
+              <button onclick="simulateMonth()">Simulate month</button>
+              <button class="secondary" onclick="resetAll()">Reset demo data</button>
+            </div>
+          </section>
+
+        </aside>
+      </div>
+
+      <footer class="muted">This is a demo single-file platform. Data is saved in the browser.</footer>
+    </main>
+  </div>
+
+  <script>
+    // ============================
+    // AUTH LOGIC
+    // ============================
+    function showRegister(){
+      document.getElementById("loginCard").classList.add("hidden");
+      document.getElementById("registerCard").classList.remove("hidden");
+    }
+
+    function showLogin(){
+      document.getElementById("registerCard").classList.add("hidden");
+      document.getElementById("loginCard").classList.remove("hidden");
+    }
+
+    function register(){
+      const name = document.getElementById('regName').value.trim();
+      const user = document.getElementById('regUser').value.trim();
+      const pass = document.getElementById('regPass').value.trim();
+
+      if(!name || !user || !pass){ alert("Please fill all fields"); return; }
+
+      localStorage.setItem("username", user);
+      localStorage.setItem("password", pass);
+      localStorage.setItem("fullname", name);
+
+      alert("Registration successful! Please login.");
+      showLogin();
+      
+      // Auto-fill profile in dashboard
+      state.profile.name = name;
+      saveState();
+    }
+
+    function login(){
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      const savedUser = localStorage.getItem("username");
+      const savedPass = localStorage.getItem("password");
+
+      // Simple check against local storage
+      // Note: If no user is registered, allow 'admin/admin' as fallback demo
+      if((u === savedUser && p === savedPass) || (u==='admin' && p==='admin')){
+        enterDashboard();
+      } else {
+        alert("Invalid username or password (try registering first)");
+      }
+    }
+
+    function enterDashboard(){
+      document.getElementById("auth-wrapper").classList.add("hidden");
+      document.getElementById("app-wrapper").classList.remove("hidden");
+      renderDashboard(); // Ensure charts render correctly
+    }
+    
+    function logout(){
+      document.getElementById("app-wrapper").classList.add("hidden");
+      document.getElementById("auth-wrapper").classList.remove("hidden");
+      document.getElementById('loginPass').value = '';
+    }
+
+    // ============================
+    // DASHBOARD LOGIC
+    // ============================
+    const state = {
+      points: Number(localStorage.getItem('points')||0),
+      alerts: JSON.parse(localStorage.getItem('alerts')||'[]'),
+      yieldHistory: JSON.parse(localStorage.getItem('yieldHistory')||'[]'),
+      profile: JSON.parse(localStorage.getItem('profile')||'{}')
+    };
+
+    function saveState(){
+      localStorage.setItem('points', state.points);
+      localStorage.setItem('alerts', JSON.stringify(state.alerts));
+      localStorage.setItem('yieldHistory', JSON.stringify(state.yieldHistory));
+      localStorage.setItem('profile', JSON.stringify(state.profile));
+      renderDashboard();
+    }
+
+    function renderDashboard(){
+      document.getElementById('kpi-points').innerText = state.points;
+      document.getElementById('pointsBalance').innerText = state.points;
+      document.getElementById('alertsList').innerHTML = state.alerts.slice().reverse().map(a=>`<li class="list-item"><div><strong>${escapeHtml(a.title||'Alert')}</strong><div class="muted" style="font-size:12px">${escapeHtml(a.text)}</div></div><div class="muted">${a.points?('+'+a.points+' pts'):''}</div></li>`).join('')||'<div class="muted">No alerts yet</div>';
+      document.getElementById('activityLog').innerHTML = (state.activity||[]).slice().reverse().map(l=>`<li class="list-item"><div class="muted" style="font-size:13px">${escapeHtml(l)}</div></li>`).join('')||'<div class="muted">No activity</div>';
+      if(state.yieldHistory && state.yieldHistory.length) document.getElementById('kpi-yield').innerText = formatNumber(state.yieldHistory[state.yieldHistory.length-1].yield || 0);
+      else document.getElementById('kpi-yield').innerText = '—';
+      document.getElementById('kpi-alert').innerText = state.alerts.length? state.alerts[state.alerts.length-1].title : '—';
+      if(state.profile){
+        document.getElementById('farmerName').value = state.profile.name||'';
+        document.getElementById('farmerLocation').value = state.profile.location||'';
+        document.getElementById('farmerArea').value = state.profile.area||'';
+      }
+      // Delay chart draw slightly to ensure container is visible
+      setTimeout(drawYieldChart, 100);
+    }
+
+    function formatNumber(n){ return Number(n).toLocaleString(undefined,{maximumFractionDigits:2}); }
+    function escapeHtml(s){return String(s||'').replace(/[&<>\"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+
+    // Yield estimator
+    function estimateYield(){
+      const area = parseFloat(document.getElementById('area').value) || 0;
+      const trees = parseFloat(document.getElementById('trees').value) || 0;
+      const bunches = parseFloat(document.getElementById('bunches').value) || 0;
+      const bunchWeight = parseFloat(document.getElementById('bunchWeight').value) || 0;
+      const price = parseFloat(document.getElementById('price').value) || 0;
+
+      const ffb = area * trees * bunches;
+      const tons = (ffb * bunchWeight) / 1000;
+      const revenue = tons * price;
+
+      document.getElementById('estimateResult').style.display = 'block';
+      document.getElementById('est-ffb').innerText = formatNumber(ffb) + ' bunches';
+      document.getElementById('est-yield').innerText = formatNumber(tons) + ' t';
+      document.getElementById('est-rev').innerText = '₹ ' + formatNumber(revenue);
+
+      const now = new Date();
+      const monthLabel = now.toLocaleString(undefined,{month:'short',year:'numeric'});
+      state.yieldHistory.push({date: now.toISOString(), label: monthLabel, yield: Math.round(tons*100)/100});
+      if(state.yieldHistory.length>12) state.yieldHistory.shift();
+      (state.activity = state.activity||[]).push(`Estimated yield: ${formatNumber(tons)} t, revenue ₹${formatNumber(revenue)}`);
+      saveState();
+    }
+
+    // Fertilizer recommendation
+    function recommendFertilizer(){
+      const n = parseFloat(document.getElementById('soilN').value) || 0;
+      const p = parseFloat(document.getElementById('soilP').value) || 0;
+      const k = parseFloat(document.getElementById('soilK').value) || 0;
+      let rec = [];
+      if(n<1.5) rec.push('Apply nitrogen-rich fertilizer (e.g., Urea) 50-80 kg/ha'); else rec.push('Nitrogen OK');
+      if(p<10) rec.push('Apply phosphorus (e.g., SSP) 100 kg/ha'); else rec.push('Phosphorus OK');
+      if(k<100) rec.push('Apply potassium (e.g., MOP) 150 kg/ha'); else rec.push('Potassium OK');
+      document.getElementById('fertRec').style.display='block';
+      document.getElementById('fertRec').innerHTML = '<strong>Recommendation</strong><div style="margin-top:6px">' + rec.join('<br>') + '</div>';
+      (state.activity = state.activity||[]).push('Requested fertilizer recommendation');
+      saveState();
+    }
+
+    // Alerts
+    function submitAlert(){
+      const text = document.getElementById('alertText').value.trim();
+      if(!text){ alert('Write a short description.'); return; }
+      const title = text.split(/[\.\-\n]/)[0].slice(0,40);
+      const alertObj = {text, title, date: new Date().toISOString(), points: 5};
+      state.alerts.push(alertObj);
+      state.points += alertObj.points;
+      (state.activity = state.activity||[]).push(`Reported alert: ${title} (+${alertObj.points} pts)`);
+      document.getElementById('alertText').value='';
+      saveState();
+    }
+
+    function clearAlerts(){
+      if(!confirm('Clear all alerts?')) return;
+      state.alerts = [];
+      (state.activity = state.activity||[]).push('Cleared alerts');
+      saveState();
+    }
+
+    // Incentives
+    function givePoints(){
+      const amt = Number(document.getElementById('givePointsAmount').value) || 0;
+      if(amt<=0) return alert('Enter positive points');
+      state.points += amt;
+      (state.activity = state.activity||[]).push(`Added ${amt} points`);
+      saveState();
+    }
+
+    function redeemPoints(){
+      const opt = document.getElementById('redeemOption').value;
+      let cost = 100; let value = 100;
+      if(opt==250){cost=240;value=250} else if(opt==500){cost=450;value=500}
+      if(state.points < cost) return alert('Not enough points to redeem');
+      state.points -= cost;
+      (state.activity = state.activity||[]).push(`Redeemed ${cost} pts for ₹${value} voucher`);
+      saveState();
+      alert(`Redeemed ₹${value} voucher.`);
+    }
+
+    // Profile
+    function saveProfile(){
+      state.profile = {name:document.getElementById('farmerName').value, location:document.getElementById('farmerLocation').value, area:document.getElementById('farmerArea').value};
+      (state.activity = state.activity||[]).push('Saved profile');
+      saveState();
+      alert('Profile saved locally.');
+    }
+    function loadProfile(){ renderDashboard(); alert('Profile loaded'); }
+
+    // Simulate month
+    function simulateMonth(){
+      const base = (state.yieldHistory.length? state.yieldHistory[state.yieldHistory.length-1].yield: 5);
+      const next = Math.max(0.5, (base || 5) * (0.9 + Math.random()*0.3));
+      const now = new Date();
+      const label = now.toLocaleString(undefined,{month:'short',year:'numeric'});
+      state.yieldHistory.push({date: now.toISOString(), label, yield: Math.round(next*100)/100});
+      if(state.yieldHistory.length>12) state.yieldHistory.shift();
+      (state.activity = state.activity||[]).push(`Simulated month yield ${formatNumber(next)} t`);
+      saveState();
+    }
+
+    // Chart
+    function drawYieldChart(){
+      const canvas = document.getElementById('yieldChart');
+      if(!canvas) return; // safety check
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const data = state.yieldHistory.slice(-6);
+      if(!data.length){
+        ctx.fillStyle='#94a3b8';ctx.font='14px sans-serif';ctx.fillText('No yield history. Use Estimate or Simulate month.', 12, 24);return;
+      }
+      const values = data.map(d=>d.yield);
+      const max = Math.max(...values)*1.2;
+      const min = 0;
+      const pad = 28;
+      const w = canvas.width; const h = canvas.height;
+      const plotW = w - pad*2; const plotH = h - pad*2;
+
+      ctx.strokeStyle="#e6eef2"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, h-pad); ctx.lineTo(w-pad, h-pad); ctx.stroke();
+      
+      ctx.fillStyle='#111827';ctx.font='12px sans-serif';
+      data.forEach((d,i)=>{
+        const x = pad + (i/(data.length-1 || 1)) * plotW;
+        ctx.fillText(d.label.split(' ')[0], x-18, h-6);
+      });
+      
+      ctx.beginPath();
+      values.forEach((v,i)=>{
+        const x = pad + (i/(data.length-1 || 1)) * plotW;
+        const y = pad + (1 - (v-min)/(max-min||1)) * plotH;
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        ctx.fillStyle='#006a4e'; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+      });
+      ctx.strokeStyle='#006a4e'; ctx.lineWidth=2; ctx.stroke();
+    }
+
+    function resetAll(){ if(!confirm('Reset all data?')) return; localStorage.clear(); location.reload(); }
+
+    // Init data
+    if(!state.yieldHistory.length){
+      const m = new Date();
+      for(let i=5;i>=0;i--){
+        const d = new Date(m.getFullYear(), m.getMonth()-i, 1);
+        state.yieldHistory.push({date: d.toISOString(), label: d.toLocaleString(undefined,{month:'short',year:'numeric'}), yield: Math.round((4 + Math.random()*4)*100)/100});
+      }
+      saveState();
+    }
+
+    // Attach to window
+    window.estimateYield = estimateYield;
+    window.recommendFertilizer = recommendFertilizer;
+    window.submitAlert = submitAlert;
+    window.clearAlerts = clearAlerts;
+    window.givePoints = givePoints;
+    window.redeemPoints = redeemPoints;
+    window.saveProfile = saveProfile;
+    window.loadProfile = loadProfile;
+    window.simulateMonth = simulateMonth;
+    window.resetAll = resetAll;
+    window.register = register;
+    window.login = login;
+    window.logout = logout;
+    window.showRegister = showRegister;
+    window.showLogin = showLogin;
+
+  </script>
+</body>
+</html>
